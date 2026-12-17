@@ -15,7 +15,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -29,7 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,7 +75,7 @@ fun WebToolsScreen(
         LazyColumn(Modifier.padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 ListItem(
-                    headlineContent = { Text("Allow models to use web tools") },
+                    content = { Text("Allow models to use web tools") },
                     supportingContent = { Text("Models can call web_search and fetch_url when needed") },
                     trailingContent = {
                         Switch(
@@ -94,7 +94,7 @@ fun WebToolsScreen(
                 item(key = provider.name) {
                     Card(Modifier.fillMaxWidth()) {
                         ListItem(
-                            headlineContent = { Text(provider.displayName) },
+                            content = { Text(provider.displayName) },
                             supportingContent = {
                                 Text(when (provider) {
                                     WebProvider.EXA -> "Search and page contents"
@@ -168,20 +168,17 @@ private fun ProviderChoice(
 
 @Composable
 private fun WebKeyDialog(provider: WebProvider, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var key by rememberSaveable(provider.name) { mutableStateOf("") }
+    val key = rememberTextFieldState()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("${provider.displayName} API key") },
         text = {
-            OutlinedTextField(
-                value = key,
-                onValueChange = { key = it },
+            OutlinedSecureTextField(
+                state = key,
                 label = { Text("API key") },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true,
             )
         },
-        confirmButton = { Button(enabled = key.isNotBlank(), onClick = { onSave(key) }) { Text("Save securely") } },
+        confirmButton = { Button(enabled = key.text.isNotBlank(), onClick = { onSave(key.text.toString()) }) { Text("Save securely") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

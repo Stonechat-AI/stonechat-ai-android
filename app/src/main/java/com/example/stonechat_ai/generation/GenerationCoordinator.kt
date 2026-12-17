@@ -48,18 +48,33 @@ class GenerationCoordinator @Inject constructor(
 
     fun start(conversationId: String) {
         if (jobs.containsKey(conversationId)) return
-        val job = scope.launch { runGeneration(conversationId) }
+        val job = scope.launch {
+            try {
+                runGeneration(conversationId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                val assistant = conversations.addAssistant(conversationId)
+                conversations.finishStream(
+                    assistant,
+                    MessageStatus.ERROR,
+                    error.message ?: "Could not generate a response",
+                )
+            }
+        }
         jobs[conversationId] = job
         _activeConversationIds.value = jobs.keys.toSet()
         job.invokeOnCompletion {
             jobs.remove(conversationId, job)
             _activeConversationIds.value = jobs.keys.toSet()
         }
-        runCatching {
+        try {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, ChatGenerationService::class.java),
             )
+        } catch (error: RuntimeException) {
+            android.util.Log.w("GenerationCoordinator", "Could not start background notification", error)
         }
     }
 

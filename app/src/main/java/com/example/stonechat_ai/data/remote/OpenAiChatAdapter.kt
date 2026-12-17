@@ -20,7 +20,10 @@ class OpenAiChatAdapter @Inject constructor(
     override fun stream(request: LlmRequest): Flow<LlmEvent> = flow {
         val body = jsonObject(
             "model" to request.selection.modelId.json(),
-            "messages" to JsonArray(request.messages.map { message -> message.toJson() }),
+            "messages" to JsonArray(buildList {
+                add(jsonObject("role" to "system".json(), "content" to SYSTEM_PROMPT.json()))
+                request.messages.forEach { message -> add(message.toJson()) }
+            }),
             "stream" to true.json(),
             "reasoning_effort" to request.selection.reasoningEffort
                 ?.takeUnless { it.equals("on", true) || it.equals("default", true) }?.json(),
@@ -110,6 +113,10 @@ class OpenAiChatAdapter @Inject constructor(
         base.endsWith("/chat/completions") -> base
         base.trimEnd('/').endsWith("/v1") -> endpoint(base, "chat/completions")
         else -> endpoint(base, "v1/chat/completions")
+    }
+
+    private companion object {
+        const val SYSTEM_PROMPT = "You are Stonechat, a helpful AI assistant. Use web tools when current or source-backed information is needed. Cite source URLs in answers based on web results."
     }
 
     private data class PendingCall(

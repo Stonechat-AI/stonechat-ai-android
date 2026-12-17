@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +61,7 @@ private fun UserMessage(
     onEdit: (String, String) -> Unit,
     modifier: Modifier,
 ) {
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberCopyText()
     var editing by rememberSaveable(message.id) { mutableStateOf(false) }
     var editText by rememberSaveable(message.id) { mutableStateOf(message.content) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
@@ -77,7 +76,7 @@ private fun UserMessage(
             }
         }
         Row {
-            IconButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = { copyText(message.content) }, modifier = Modifier.size(36.dp)) {
                 StonechatIcon(R.drawable.ic_copy, "Copy prompt", Modifier.size(18.dp))
             }
             IconButton(onClick = { editing = true }, modifier = Modifier.size(36.dp)) {
@@ -119,7 +118,7 @@ private fun AssistantMessage(
     onRegenerate: (String) -> Unit,
     modifier: Modifier,
 ) {
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberCopyText()
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (message.reasoning.isNotBlank()) {
             ExpandableSection(
@@ -146,7 +145,7 @@ private fun AssistantMessage(
         }
         if (message.status != MessageStatus.STREAMING) {
             Row {
-                IconButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { copyText(message.content) }, modifier = Modifier.size(36.dp)) {
                     StonechatIcon(R.drawable.ic_copy, "Copy response", Modifier.size(18.dp))
                 }
                 if (isLastAssistant) {

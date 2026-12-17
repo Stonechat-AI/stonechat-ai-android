@@ -15,7 +15,7 @@ A local-first, model-agnostic FOSS AI chat client for Android, built with Jetpac
 
 ## Build
 
-Use the included Gradle wrapper and an Android SDK matching `compileSdk = 37`:
+Use the included Gradle wrapper and Android SDK platform 37.2 (`compileSdk` 37.2, `targetSdk` 37):
 
 ```sh
 ./gradlew assembleDebug

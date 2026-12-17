@@ -15,6 +15,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -32,7 +33,9 @@ class ProviderRepository @Inject constructor(
     ) { providers, customModels ->
         providers.map { entity ->
             val custom = customModels.filter { it.providerId == entity.id }.map { it.toModelInfo() }
-            entity.toProviderInfo().copy(models = entity.toProviderInfo().models + custom)
+            entity.toProviderInfo().let { provider ->
+                provider.copy(models = provider.models.mergeCustom(custom))
+            }
         }
     }
 
@@ -64,6 +67,7 @@ class ProviderRepository @Inject constructor(
     suspend fun disconnect(providerId: String) {
         dao.deleteConfiguredProvider(providerId)
         credentials.remove(credentialId(providerId))
+        if (settings.selectedModel.first()?.providerId == providerId) settings.selectModel(null)
     }
 
     suspend fun apiKey(providerId: String): String = credentials.get(credentialId(providerId))
@@ -74,7 +78,7 @@ class ProviderRepository @Inject constructor(
     suspend fun configuredProviderSnapshot(providerId: String): ProviderInfo? {
         val entity = dao.configuredProvider(providerId) ?: return null
         val custom = dao.customModels(providerId).map { it.toModelInfo() }
-        return entity.toProviderInfo().let { it.copy(models = it.models + custom) }
+        return entity.toProviderInfo().let { it.copy(models = it.models.mergeCustom(custom)) }
     }
 
     suspend fun select(selection: ModelSelection) = settings.selectModel(selection)
@@ -107,6 +111,12 @@ class ProviderRepository @Inject constructor(
         }.getOrDefault(emptyList()),
         configured = true,
     )
+
+    private fun List<ModelInfo>.mergeCustom(custom: List<ModelInfo>): List<ModelInfo> {
+        if (custom.isEmpty()) return this
+        val customIds = custom.mapTo(mutableSetOf()) { it.id }
+        return filterNot { it.id in customIds } + custom
+    }
 
     private fun CustomModelEntity.toModelInfo() = ModelInfo(
         id = modelId,

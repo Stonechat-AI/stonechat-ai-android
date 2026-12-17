@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -142,7 +141,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun CodeBlock(block: MarkdownBlock.Code) {
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberCopyText()
     Column(
         Modifier
             .fillMaxWidth()
@@ -158,7 +157,7 @@ private fun CodeBlock(block: MarkdownBlock.Code) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = { clipboard.setText(AnnotatedString(block.code)) }) {
+            TextButton(onClick = { copyText(block.code) }) {
                 StonechatIcon(R.drawable.ic_copy, null)
                 Text(" Copy", modifier = Modifier.padding(start = 4.dp))
             }

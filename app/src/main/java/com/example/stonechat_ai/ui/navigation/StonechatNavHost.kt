@@ -15,7 +15,10 @@ fun StonechatNavHost(navController: NavHostController) {
         composable<ChatDestination> {
             ChatRoute(
                 onOpenConversation = { id ->
-                    navController.navigate(ChatDestination(id)) { launchSingleTop = true }
+                    navController.navigate(ChatDestination(id)) {
+                        popUpTo<ChatDestination> { inclusive = true }
+                        launchSingleTop = true
+                    }
                 },
                 onOpenSettings = { navController.navigate(SettingsDestination) },
                 onOpenProviders = { navController.navigate(ProvidersDestination) },

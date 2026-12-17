@@ -17,11 +17,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +57,10 @@ fun ModelPicker(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
         modifier = Modifier.fillMaxHeight(0.92f),
     ) {
         val currentPending = pending
@@ -126,7 +129,7 @@ fun ModelPicker(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(provider.name, fontWeight = FontWeight.SemiBold)
-                                        Text("${matchingModels.size} models", style = MaterialTheme.typography.bodySmall)
+                                        Text("${matchingModels.size} ${if (matchingModels.size == 1) "model" else "models"}", style = MaterialTheme.typography.bodySmall)
                                     }
                                     StonechatIcon(if (expanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right, if (expanded) "Collapse ${provider.name}" else "Expand ${provider.name}")
                                 }

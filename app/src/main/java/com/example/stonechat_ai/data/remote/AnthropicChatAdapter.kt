@@ -34,8 +34,11 @@ class AnthropicChatAdapter @Inject constructor(
         )
         val pending = mutableMapOf<Int, PendingAnthropicCall>()
         sse.post(
-            url = if (request.provider.apiUrl.endsWith("/messages")) request.provider.apiUrl
-            else endpoint(request.provider.apiUrl, "v1/messages"),
+            url = when {
+                request.provider.apiUrl.endsWith("/messages") -> request.provider.apiUrl
+                request.provider.apiUrl.trimEnd('/').endsWith("/v1") -> endpoint(request.provider.apiUrl, "messages")
+                else -> endpoint(request.provider.apiUrl, "v1/messages")
+            },
             body = body,
             headers = mapOf(
                 "x-api-key" to request.apiKey,

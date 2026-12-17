@@ -153,7 +153,7 @@ class ConversationRepository @Inject constructor(
 
     suspend fun regenerate(messageId: String): String? {
         val target = dao.message(messageId) ?: return null
-        dao.deleteMessagesAfter(target.conversationId, target.createdAt, target.id)
+        dao.deleteMessagesAfter(target.conversationId, target.id)
         dao.deleteMessage(target.id)
         return target.conversationId
     }
@@ -161,8 +161,8 @@ class ConversationRepository @Inject constructor(
     suspend fun editUserMessage(messageId: String, text: String): String? {
         val target = dao.message(messageId) ?: return null
         require(target.role == MessageRole.USER.name) { "Only user messages can be edited" }
-        dao.deleteMessagesAfter(target.conversationId, target.createdAt, target.id)
-        dao.upsertMessage(target.copy(content = text.trim(), createdAt = System.currentTimeMillis()))
+        dao.deleteMessagesAfter(target.conversationId, target.id)
+        dao.upsertMessage(target.copy(content = text.trim()))
         return target.conversationId
     }
 

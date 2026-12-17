@@ -34,7 +34,7 @@ fun SettingsScreen(onBack: () -> Unit, onProviders: () -> Unit, onWebTools: () -
     ) { padding ->
         Column(Modifier.padding(padding)) {
             ListItem(
-                headlineContent = { Text("Model providers") },
+                content = { Text("Model providers") },
                 supportingContent = { Text("Connect models.dev providers and manage API keys") },
                 leadingContent = { StonechatIcon(R.drawable.ic_key, null) },
                 trailingContent = { StonechatIcon(R.drawable.ic_chevron_right, null) },
@@ -42,7 +42,7 @@ fun SettingsScreen(onBack: () -> Unit, onProviders: () -> Unit, onWebTools: () -
             )
             HorizontalDivider()
             ListItem(
-                headlineContent = { Text("Web search & fetching") },
+                content = { Text("Web search & fetching") },
                 supportingContent = { Text("Exa, Firecrawl, TinySearch and TinyFetch") },
                 leadingContent = { StonechatIcon(R.drawable.ic_language, null) },
                 trailingContent = { StonechatIcon(R.drawable.ic_chevron_right, null) },

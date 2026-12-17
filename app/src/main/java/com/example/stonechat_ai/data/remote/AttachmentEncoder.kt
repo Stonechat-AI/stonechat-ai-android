@@ -2,8 +2,9 @@ package com.example.stonechat_ai.data.remote
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import android.util.Base64
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import com.example.stonechat_ai.domain.model.Attachment
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -16,7 +17,7 @@ data class EncodedAttachment(val mimeType: String, val base64: String)
 
 class AttachmentEncoder @Inject constructor() {
     suspend fun encode(attachment: Attachment): EncodedAttachment = withContext(Dispatchers.IO) {
-        val file = File(Uri.parse(attachment.uri).path ?: attachment.uri)
+        val file = File(attachment.uri.toUri().path ?: attachment.uri)
         require(file.exists()) { "Attachment ${attachment.fileName} is no longer available" }
         if (attachment.mimeType.startsWith("image/")) {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -32,11 +33,9 @@ class AttachmentEncoder @Inject constructor() {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)
             if (bitmap.width > MAX_IMAGE_DIMENSION || bitmap.height > MAX_IMAGE_DIMENSION) {
                 val scale = MAX_IMAGE_DIMENSION.toFloat() / max(bitmap.width, bitmap.height)
-                val scaled = Bitmap.createScaledBitmap(
-                    bitmap,
+                val scaled = bitmap.scale(
                     (bitmap.width * scale).toInt().coerceAtLeast(1),
                     (bitmap.height * scale).toInt().coerceAtLeast(1),
-                    true,
                 )
                 output.reset()
                 scaled.compress(Bitmap.CompressFormat.JPEG, 88, output)

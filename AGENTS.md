@@ -15,7 +15,7 @@ Run unit tests after changes. Do not commit API keys, `local.properties`, genera
 
 - `domain/model`: serializable provider, model, conversation, message, attachment, and web-tool models.
 - `data/catalog`: models.dev retrieval, protocol/capability mapping, on-disk catalog cache.
-- `data/local`: Room persistence and DataStore. API keys are encrypted with AES/GCM using a non-exportable Android Keystore key. Never log decrypted keys or add them to backups.
+- `data/local`: Room persistence and DataStore. API keys are encrypted with AES/GCM using a non-exportable Android Keystore key. Never log decrypted keys or add them to backups. Add explicit Room migrations for schema changes; do not destructively recreate user conversations.
 - `data/remote`: OpenAI-compatible, Anthropic Messages, and Gemini streaming adapters plus web-search/fetch clients.
 - `data/repository`: provider, conversation, and web configuration coordination.
 - `generation`: application-scoped streaming/tool-call loop. It must not depend on a ViewModel or Activity lifecycle.

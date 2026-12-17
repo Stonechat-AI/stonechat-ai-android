@@ -58,8 +58,8 @@ interface ChatDao {
         updatedAt: Long,
     )
 
-    @Query("DELETE FROM messages WHERE conversationId = :conversationId AND (createdAt > :createdAt OR (createdAt = :createdAt AND id != :keepId))")
-    suspend fun deleteMessagesAfter(conversationId: String, createdAt: Long, keepId: String)
+    @Query("DELETE FROM messages WHERE conversationId = :conversationId AND rowid > (SELECT rowid FROM messages WHERE id = :keepId)")
+    suspend fun deleteMessagesAfter(conversationId: String, keepId: String)
 
     @Query("DELETE FROM messages WHERE id = :id")
     suspend fun deleteMessage(id: String)

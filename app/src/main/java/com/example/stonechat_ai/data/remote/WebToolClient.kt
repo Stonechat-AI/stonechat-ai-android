@@ -15,6 +15,7 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -31,7 +32,7 @@ class WebToolClient @Inject constructor(
         require(configuration.settings.enabled) { "Web tools are disabled" }
         val arguments = runCatching { json.parseToJsonElement(call.argumentsJson) as? JsonObject }.getOrNull()
             ?: return "Invalid tool arguments"
-        return runCatching {
+        return try {
             when (call.name) {
                 "web_search" -> {
                     val provider = requireNotNull(configuration.settings.searchProvider) { "Choose a search provider in Settings" }
@@ -46,7 +47,11 @@ class WebToolClient @Inject constructor(
                 }
                 else -> "Unknown tool: ${call.name}"
             }.take(MAX_TOOL_CHARACTERS)
-        }.getOrElse { "Web tool error: ${it.message ?: "request failed"}" }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            "Web tool error: ${error.message ?: "request failed"}"
+        }
     }
 
     private suspend fun search(provider: WebProvider, query: String): String = when (provider) {

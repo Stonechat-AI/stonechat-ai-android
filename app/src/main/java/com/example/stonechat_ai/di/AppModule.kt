@@ -59,7 +59,7 @@ object AppModule {
         context,
         StonechatDatabase::class.java,
         "stonechat.db",
-    ).fallbackToDestructiveMigration(dropAllTables = true).build()
+    ).build()
 
     @Provides
     fun chatDao(database: StonechatDatabase): ChatDao = database.chatDao()

@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -34,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -107,13 +108,13 @@ fun ProvidersScreen(
                         item(key = provider.id) {
                             val isExpanded = provider.id in expanded
                             ListItem(
-                                headlineContent = { Text(provider.name) },
+                                content = { Text(provider.name) },
                                 supportingContent = {
                                     Text(
                                         when {
                                             !provider.supported -> "Requires an unsupported authentication or API protocol"
-                                            provider.configured -> "Connected • ${provider.models.size} models"
-                                            else -> "${provider.models.size} models • API key"
+                                            provider.configured -> "Connected • ${provider.models.size} ${if (provider.models.size == 1) "model" else "models"}"
+                                            else -> "${provider.models.size} ${if (provider.models.size == 1) "model" else "models"} • API key"
                                         },
                                     )
                                 },
@@ -176,7 +177,7 @@ private fun ConnectProviderDialog(
     onDismiss: () -> Unit,
     onConnect: (String) -> Unit,
 ) {
-    var key by rememberSaveable(provider.id) { mutableStateOf("") }
+    val key = rememberTextFieldState()
     val uriHandler = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -184,13 +185,10 @@ private fun ConnectProviderDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Enter your ${provider.name} API key. It will be encrypted on this device and sent only to ${provider.apiUrl}.")
-                OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it },
+                OutlinedSecureTextField(
+                    state = key,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("API key") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
                 )
                 provider.documentationUrl?.let { url ->
                     TextButton(onClick = { uriHandler.openUri(url) }) { Text("Provider documentation") }
@@ -198,7 +196,7 @@ private fun ConnectProviderDialog(
             }
         },
         confirmButton = {
-            Button(enabled = key.isNotBlank() && !connecting, onClick = { onConnect(key) }) {
+            Button(enabled = key.text.isNotBlank() && !connecting, onClick = { onConnect(key.text.toString()) }) {
                 if (connecting) CircularProgressIndicator(Modifier.padding(4.dp)) else Text("Connect")
             }
         },

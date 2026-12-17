@@ -43,7 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -122,7 +122,7 @@ fun ChatScreen(
     onOpenProviders: () -> Unit,
     onErrorShown: () -> Unit,
 ) {
-    val expanded = currentWindowAdaptiveInfo().windowSizeClass
+    val expanded = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -335,11 +335,7 @@ private fun Composer(
         ?.models?.firstOrNull { it.id == state.selection?.modelId }
     val mediaEnabled = model?.supportsImages == true || model?.supportsVideo == true
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(8)) { uris ->
-        val allowed = uris.filter { uri ->
-            val mime = uri.toString()
-            true // MIME is validated and copied by AttachmentStore; model capabilities are checked below.
-        }
-        onAttachments(allowed)
+        onAttachments(uris)
     }
     Surface(tonalElevation = 2.dp) {
         Column(modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -355,9 +351,13 @@ private fun Composer(
                 IconButton(
                     enabled = mediaEnabled && !state.importingAttachments && !state.generating,
                     onClick = {
-                        picker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                        )
+                        val mediaType = when {
+                            model?.supportsImages == true && model.supportsVideo ->
+                                ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                            model?.supportsVideo == true -> ActivityResultContracts.PickVisualMedia.VideoOnly
+                            else -> ActivityResultContracts.PickVisualMedia.ImageOnly
+                        }
+                        picker.launch(PickVisualMediaRequest(mediaType))
                     },
                 ) {
                     if (state.importingAttachments) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
