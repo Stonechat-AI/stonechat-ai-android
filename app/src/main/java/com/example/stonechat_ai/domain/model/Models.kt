@@ -79,6 +79,7 @@ data class ToolCall(
     val id: String,
     val name: String,
     val argumentsJson: String,
+    val thoughtSignature: String? = null,
 )
 
 @Serializable

@@ -51,6 +51,7 @@ data class ModelsDevModel(
     data class Modalities(val input: List<String> = listOf("text"), val output: List<String> = listOf("text"))
 }
 
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 class ModelsDevCatalog @Inject constructor(
     private val client: HttpClient,
     private val json: Json,
