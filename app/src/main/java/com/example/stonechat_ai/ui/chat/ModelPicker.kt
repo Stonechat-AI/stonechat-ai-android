@@ -2,12 +2,19 @@ package com.example.stonechat_ai.ui.chat
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -19,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
@@ -30,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.stonechat_ai.R
@@ -84,18 +93,25 @@ fun ModelPicker(
                 },
             )
         } else {
-            Column(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp)) {
                 Text("Choose a model", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Select a configured model for this conversation",
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                     placeholder = { Text("Search all configured models") },
                     leadingIcon = { StonechatIcon(R.drawable.ic_search, null) },
                     trailingIcon = if (query.isNotEmpty()) {
                         { IconButton(onClick = { query = "" }) { StonechatIcon(R.drawable.ic_close, "Clear search") } }
                     } else null,
                     singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
                 )
             }
             if (providers.isEmpty()) {
@@ -104,11 +120,26 @@ fun ModelPicker(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("No providers connected yet")
-                    Button(onClick = onManageProviders) { Text("Connect a provider") }
+                    StonechatIcon(
+                        R.drawable.ic_key,
+                        null,
+                        Modifier.size(40.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text("No providers connected yet", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Connect a provider to browse its models.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(onClick = onManageProviders, modifier = Modifier.height(48.dp)) {
+                        Text("Connect a provider")
+                    }
                 }
             } else {
-                LazyColumn(modifier = Modifier.weight(1f)) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                ) {
                     providers.forEach { provider ->
                         val matchingModels = provider.models.filter {
                             query.isBlank() || it.name.contains(query, true) || it.id.contains(query, true)
@@ -139,30 +170,50 @@ fun ModelPicker(
                         if (expanded) {
                             matchingModels.forEach { model ->
                                 item(key = "model-${provider.id}-${model.id}") {
-                                    Row(
-                                        Modifier.fillMaxWidth().clickable {
+                                    val selected = selection?.providerId == provider.id && selection.modelId == model.id
+                                    Surface(
+                                        onClick = {
                                             effort = model.reasoningEfforts.firstOrNull { it.equals("medium", true) }
                                                 ?: if (model.reasoning) "on" else null
                                             pending = provider to model
-                                        }.padding(horizontal = 24.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                        },
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            Color.Transparent
+                                        },
                                     ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(model.name)
-                                            Text(
-                                                buildList {
-                                                    add(model.id)
-                                                    if (model.custom) add("custom")
-                                                    if (model.supportsImages) add("images")
-                                                    if (model.supportsVideo) add("video")
-                                                    if (model.reasoning) add("reasoning")
-                                                }.joinToString(" • "),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        if (selection?.providerId == provider.id && selection.modelId == model.id) {
-                                            StonechatIcon(R.drawable.ic_check, "Selected")
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(model.name, style = MaterialTheme.typography.titleSmall)
+                                                Text(
+                                                    buildList {
+                                                        add(model.id)
+                                                        if (model.custom) add("custom")
+                                                        if (model.supportsImages) add("images")
+                                                        if (model.supportsVideo) add("video")
+                                                        if (model.reasoning) add("reasoning")
+                                                    }.joinToString(" • "),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            if (selected) {
+                                                Surface(
+                                                    modifier = Modifier.size(32.dp),
+                                                    shape = CircleShape,
+                                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        StonechatIcon(R.drawable.ic_check, "Selected", Modifier.size(18.dp))
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -218,8 +269,11 @@ private fun ReasoningSelection(
                 if (model.reasoningToggle) add("off")
                 addAll(model.reasoningEfforts)
             }.distinct()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                modes.take(4).forEach { mode ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                modes.forEach { mode ->
                     FilterChip(
                         selected = effort == mode,
                         onClick = { onEffort(mode) },
@@ -227,17 +281,10 @@ private fun ReasoningSelection(
                     )
                 }
             }
-            if (modes.size > 4) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    modes.drop(4).forEach { mode ->
-                        FilterChip(selected = effort == mode, onClick = { onEffort(mode) }, label = { Text(mode) })
-                    }
-                }
-            }
         } else {
             Text("This model does not advertise a configurable reasoning mode.")
         }
-        Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth()) { Text("Use model") }
+        Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Use model") }
     }
 }
 
@@ -258,8 +305,20 @@ private fun CustomModelDialog(
         title = { Text("Custom ${provider.name} model") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(id, { id = it }, label = { Text("Exact model ID") }, singleLine = true)
-                OutlinedTextField(name, { name = it }, label = { Text("Display name (optional)") }, singleLine = true)
+                OutlinedTextField(
+                    id,
+                    { id = it },
+                    label = { Text("Exact model ID") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                )
+                OutlinedTextField(
+                    name,
+                    { name = it },
+                    label = { Text("Display name (optional)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                )
                 CapabilityCheckbox("Image input", images) { images = it }
                 CapabilityCheckbox("Video input", video) { video = it }
                 CapabilityCheckbox("Reasoning modes", reasoning) { reasoning = it }
