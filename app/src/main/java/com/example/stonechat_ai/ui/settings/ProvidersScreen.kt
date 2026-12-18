@@ -1,30 +1,43 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.example.stonechat_ai.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,14 +48,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stonechat_ai.R
+import com.example.stonechat_ai.domain.model.ModelInfo
 import com.example.stonechat_ai.domain.model.ProviderInfo
+import com.example.stonechat_ai.domain.model.ProviderProtocol
 import com.example.stonechat_ai.ui.components.StonechatIcon
+import com.example.stonechat_ai.ui.theme.StonechatAITheme
 
 @Composable
 fun ProvidersRoute(onBack: () -> Unit, viewModel: ProvidersViewModel = hiltViewModel()) {
@@ -81,81 +97,101 @@ fun ProvidersScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = { Text("Model providers") },
                 navigationIcon = { IconButton(onClick = onBack) { StonechatIcon(R.drawable.ic_arrow_back, "Back") } },
                 actions = {
                     IconButton(enabled = !state.refreshing, onClick = onRefresh) {
-                        if (state.refreshing) CircularProgressIndicator(Modifier.padding(12.dp))
+                        if (state.refreshing) LoadingIndicator(Modifier.size(26.dp))
                         else StonechatIcon(R.drawable.ic_refresh, "Refresh models.dev")
                     }
                 },
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = onSearch,
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                label = { Text("Search providers") },
-                leadingIcon = { StonechatIcon(R.drawable.ic_search, null) },
-                singleLine = true,
-            )
-            Box(Modifier.weight(1f)) {
-                LazyColumn {
-                    state.providers.forEach { provider ->
-                        item(key = provider.id) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(Modifier.widthIn(max = 900.dp).fillMaxSize()) {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = onSearch,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    placeholder = { Text("Search providers") },
+                    leadingIcon = { StonechatIcon(R.drawable.ic_search, null) },
+                    trailingIcon = if (state.query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onSearch("") }) {
+                                StonechatIcon(R.drawable.ic_close, "Clear search")
+                            }
+                        }
+                    } else null,
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                )
+                Text(
+                    "${state.providers.size} ${if (state.providers.size == 1) "provider" else "providers"}" +
+                        " • ${state.providers.count { it.configured }} connected",
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(state.providers, key = { it.id }) { provider ->
                             val isExpanded = provider.id in expanded
-                            ListItem(
-                                content = { Text(provider.name) },
-                                supportingContent = {
-                                    Text(
-                                        when {
-                                            !provider.supported -> "Requires an unsupported authentication or API protocol"
-                                            provider.configured -> "Connected • ${provider.models.size} ${if (provider.models.size == 1) "model" else "models"}"
-                                            else -> "${provider.models.size} ${if (provider.models.size == 1) "model" else "models"} • API key"
-                                        },
-                                    )
-                                },
-                                leadingContent = { StonechatIcon(R.drawable.ic_key, null) },
-                                trailingContent = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (provider.configured) {
-                                            IconButton(onClick = { onDisconnect(provider) }) {
-                                                StonechatIcon(R.drawable.ic_delete, "Disconnect ${provider.name}")
-                                            }
-                                        }
-                                        if (provider.supported && provider.configured) {
-                                            IconButton(onClick = {
-                                                expanded = if (isExpanded) expanded - provider.id else expanded + provider.id
-                                            }) {
-                                                StonechatIcon(if (isExpanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right, "Show models")
-                                            }
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.clickable(enabled = provider.supported) {
+                            ProviderCard(
+                                provider = provider,
+                                expanded = isExpanded,
+                                onClick = {
                                     if (provider.configured) {
                                         expanded = if (isExpanded) expanded - provider.id else expanded + provider.id
-                                    } else connectingProvider = provider
-                                },
-                            )
-                            if (isExpanded && provider.configured) {
-                                provider.models.forEach { model ->
-                                    Column(Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp)) {
-                                        Text(model.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(model.id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    } else {
+                                        connectingProvider = provider
                                     }
-                                }
-                            }
-                            HorizontalDivider()
+                                },
+                                onToggleExpanded = {
+                                    expanded = if (isExpanded) expanded - provider.id else expanded + provider.id
+                                },
+                                onDisconnect = { onDisconnect(provider) },
+                            )
                         }
                     }
-                }
-                if (state.loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
-                if (!state.loading && state.providers.isEmpty()) {
-                    Text("No providers found", Modifier.align(Alignment.Center))
+                    if (state.loading && state.providers.isEmpty()) {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            LoadingIndicator()
+                            Text(
+                                "Loading provider catalog…",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else if (!state.loading && state.providers.isEmpty()) {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            StonechatIcon(
+                                R.drawable.ic_search,
+                                null,
+                                Modifier.size(36.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text("No providers found", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Try a different name or clear your search.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -171,6 +207,105 @@ fun ProvidersScreen(
 }
 
 @Composable
+private fun ProviderCard(
+    provider: ProviderInfo,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    onToggleExpanded: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = if (provider.configured) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(enabled = provider.supported, onClick = onClick).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                SettingsIcon(R.drawable.ic_key)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(provider.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        when {
+                            !provider.supported -> "Unsupported authentication or API protocol"
+                            provider.configured -> "Connected • ${provider.models.size} ${if (provider.models.size == 1) "model" else "models"}"
+                            else -> "${provider.models.size} ${if (provider.models.size == 1) "model" else "models"} • API key"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (provider.configured) {
+                    IconButton(onClick = onDisconnect) {
+                        StonechatIcon(R.drawable.ic_delete, "Disconnect ${provider.name}")
+                    }
+                }
+                if (provider.supported && provider.configured) {
+                    IconButton(onClick = onToggleExpanded) {
+                        StonechatIcon(
+                            if (expanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right,
+                            if (expanded) "Hide models" else "Show models",
+                        )
+                    }
+                }
+            }
+            AnimatedVisibility(
+                visible = expanded && provider.configured,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    provider.models.forEach { model ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                StonechatIcon(
+                                    R.drawable.ic_assistant,
+                                    null,
+                                    Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        model.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        model.id,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ConnectProviderDialog(
     provider: ProviderInfo,
     connecting: Boolean,
@@ -181,14 +316,26 @@ private fun ConnectProviderDialog(
     val uriHandler = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            StonechatIcon(
+                R.drawable.ic_key,
+                null,
+                Modifier.size(28.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        },
         title = { Text("Connect ${provider.name}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Enter your ${provider.name} API key. It will be encrypted on this device and sent only to ${provider.apiUrl}.")
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Enter your ${provider.name} API key. It will be encrypted on this device and sent only to ${provider.apiUrl}.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 OutlinedSecureTextField(
                     state = key,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("API key") },
+                    shape = RoundedCornerShape(18.dp),
                 )
                 provider.documentationUrl?.let { url ->
                     TextButton(onClick = { uriHandler.openUri(url) }) { Text("Provider documentation") }
@@ -197,9 +344,37 @@ private fun ConnectProviderDialog(
         },
         confirmButton = {
             Button(enabled = key.text.isNotBlank() && !connecting, onClick = { onConnect(key.text.toString()) }) {
-                if (connecting) CircularProgressIndicator(Modifier.padding(4.dp)) else Text("Connect")
+                if (connecting) LoadingIndicator(Modifier.size(24.dp)) else Text("Connect")
             }
         },
         dismissButton = { TextButton(enabled = !connecting, onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Preview(showBackground = true, widthDp = 400)
+@Composable
+private fun ProvidersPreview() {
+    StonechatAITheme {
+        ProvidersScreen(
+            state = ProvidersUiState(
+                loading = false,
+                providers = listOf(
+                    ProviderInfo(
+                        id = "preview",
+                        name = "Preview AI",
+                        apiUrl = "https://example.com",
+                        protocol = ProviderProtocol.OPENAI,
+                        configured = true,
+                        models = listOf(ModelInfo(id = "preview-1", name = "Preview One")),
+                    ),
+                ),
+            ),
+            onBack = {},
+            onSearch = {},
+            onRefresh = {},
+            onConnect = { _, _, _ -> },
+            onDisconnect = {},
+            onMessageShown = {},
+        )
+    }
 }

@@ -1,42 +1,51 @@
 package com.example.stonechat_ai.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stonechat_ai.R
 import com.example.stonechat_ai.domain.model.ConfiguredWebProviders
 import com.example.stonechat_ai.domain.model.WebProvider
+import com.example.stonechat_ai.domain.model.WebToolsSettings
 import com.example.stonechat_ai.ui.components.StonechatIcon
+import com.example.stonechat_ai.ui.theme.StonechatAITheme
 
 @Composable
 fun WebToolsRoute(onBack: () -> Unit, viewModel: WebToolsViewModel = hiltViewModel()) {
@@ -66,77 +75,92 @@ fun WebToolsScreen(
     var editingProvider by remember { mutableStateOf<WebProvider?>(null) }
     Scaffold(
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = { Text("Web search & fetching") },
                 navigationIcon = { IconButton(onClick = onBack) { StonechatIcon(R.drawable.ic_arrow_back, "Back") } },
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item {
-                ListItem(
-                    content = { Text("Allow models to use web tools") },
-                    supportingContent = { Text("Models can call web_search and fetch_url when needed") },
-                    trailingContent = {
-                        Switch(
-                            checked = state.settings.enabled,
-                            onCheckedChange = onEnabled,
-                            enabled = state.configured.isNotEmpty(),
-                        )
-                    },
-                )
-                HorizontalDivider()
-            }
-            item {
-                Text("Providers", style = MaterialTheme.typography.titleMedium)
-            }
-            WebProvider.entries.forEach { provider ->
-                item(key = provider.name) {
-                    Card(Modifier.fillMaxWidth()) {
-                        ListItem(
-                            content = { Text(provider.displayName) },
-                            supportingContent = {
-                                Text(when (provider) {
-                                    WebProvider.EXA -> "Search and page contents"
-                                    WebProvider.FIRECRAWL -> "Search and markdown scraping"
-                                    WebProvider.TINYFISH -> "TinySearch and TinyFetch"
-                                })
-                            },
-                            trailingContent = {
-                                if (provider in state.configured) {
-                                    TextButton(onClick = { onRemove(provider) }) { Text("Remove") }
-                                }
-                            },
-                        )
-                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (provider in state.configured) "API key saved securely" else "Not configured",
-                                Modifier.weight(1f),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            TextButton(onClick = { editingProvider = provider }) {
-                                Text(if (provider in state.configured) "Replace key" else "Add API key")
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            LazyColumn(
+                modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            SettingsIcon(R.drawable.ic_language)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Allow models to use web tools", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Models can call web_search and fetch_url when needed",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
+                            Switch(
+                                checked = state.settings.enabled,
+                                onCheckedChange = onEnabled,
+                                enabled = state.configured.isNotEmpty(),
+                            )
                         }
                     }
                 }
-            }
-            if (state.configured.isNotEmpty()) {
                 item {
-                    ProviderChoice(
-                        title = "Search with",
-                        selected = state.settings.searchProvider,
-                        providers = state.configured,
-                        onSelect = onSearch,
+                    Text(
+                        "Providers",
+                        modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                item {
-                    ProviderChoice(
-                        title = "Fetch URLs with",
-                        selected = state.settings.fetchProvider,
-                        providers = state.configured,
-                        onSelect = onFetch,
-                    )
+                WebProvider.entries.forEach { provider ->
+                    item(key = provider.name) {
+                        WebProviderCard(
+                            provider = provider,
+                            configured = provider in state.configured,
+                            onEdit = { editingProvider = provider },
+                            onRemove = { onRemove(provider) },
+                        )
+                    }
+                }
+                if (state.configured.isEmpty()) {
+                    item {
+                        Text(
+                            "Add an API key to enable web search and page fetching.",
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    item {
+                        ProviderChoice(
+                            title = "Search with",
+                            selected = state.settings.searchProvider,
+                            providers = state.configured,
+                            onSelect = onSearch,
+                        )
+                    }
+                    item {
+                        ProviderChoice(
+                            title = "Fetch URLs with",
+                            selected = state.settings.fetchProvider,
+                            providers = state.configured,
+                            onSelect = onFetch,
+                        )
+                    }
                 }
             }
         }
@@ -150,17 +174,104 @@ fun WebToolsScreen(
 }
 
 @Composable
+private fun WebProviderCard(
+    provider: WebProvider,
+    configured: Boolean,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                SettingsIcon(R.drawable.ic_language)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(provider.displayName, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        when (provider) {
+                            WebProvider.EXA -> "Search and page contents"
+                            WebProvider.FIRECRAWL -> "Search and Markdown scraping"
+                            WebProvider.TINYFISH -> "TinySearch and TinyFetch"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (configured) {
+                    TextButton(onClick = onRemove) { Text("Remove") }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (configured) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (configured) StonechatIcon(R.drawable.ic_check, null, Modifier.size(15.dp))
+                        Text(
+                            if (configured) "Key saved securely" else "Not configured",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+                Box(Modifier.weight(1f))
+                FilledTonalButton(onClick = onEdit) {
+                    StonechatIcon(R.drawable.ic_key, null, Modifier.size(17.dp))
+                    Text(
+                        if (configured) "Replace key" else "Add API key",
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProviderChoice(
     title: String,
     selected: WebProvider?,
     providers: Set<WebProvider>,
     onSelect: (WebProvider) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            providers.sortedBy { it.displayName }.forEach { provider ->
-                FilterChip(selected = selected == provider, onClick = { onSelect(provider) }, label = { Text(provider.displayName) })
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                providers.sortedBy { it.displayName }.forEach { provider ->
+                    FilterChip(
+                        selected = selected == provider,
+                        onClick = { onSelect(provider) },
+                        label = { Text(provider.displayName) },
+                    )
+                }
             }
         }
     }
@@ -171,14 +282,50 @@ private fun WebKeyDialog(provider: WebProvider, onDismiss: () -> Unit, onSave: (
     val key = rememberTextFieldState()
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            StonechatIcon(
+                R.drawable.ic_key,
+                null,
+                Modifier.size(28.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        },
         title = { Text("${provider.displayName} API key") },
         text = {
             OutlinedSecureTextField(
                 state = key,
                 label = { Text("API key") },
+                shape = RoundedCornerShape(18.dp),
             )
         },
-        confirmButton = { Button(enabled = key.text.isNotBlank(), onClick = { onSave(key.text.toString()) }) { Text("Save securely") } },
+        confirmButton = {
+            Button(enabled = key.text.isNotBlank(), onClick = { onSave(key.text.toString()) }) {
+                Text("Save securely")
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Preview(showBackground = true, widthDp = 400)
+@Composable
+private fun WebToolsPreview() {
+    StonechatAITheme {
+        WebToolsScreen(
+            state = ConfiguredWebProviders(
+                configured = setOf(WebProvider.EXA),
+                settings = WebToolsSettings(
+                    enabled = true,
+                    searchProvider = WebProvider.EXA,
+                    fetchProvider = WebProvider.EXA,
+                ),
+            ),
+            onBack = {},
+            onSaveKey = { _, _ -> },
+            onRemove = {},
+            onEnabled = {},
+            onSearch = {},
+            onFetch = {},
+        )
+    }
 }
