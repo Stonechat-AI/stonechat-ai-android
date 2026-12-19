@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -24,16 +25,20 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,7 +78,6 @@ private fun UserMessage(
     onEdit: (String, String) -> Unit,
     modifier: Modifier,
 ) {
-    val copyText = rememberCopyText()
     var editing by rememberSaveable(message.id) { mutableStateOf(false) }
     var editText by rememberSaveable(message.id) { mutableStateOf(message.content) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
@@ -90,11 +94,14 @@ private fun UserMessage(
                 if (message.content.isNotBlank()) Text(message.content, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            IconButton(onClick = { copyText(message.content) }, modifier = Modifier.size(36.dp)) {
-                StonechatIcon(R.drawable.ic_copy, "Copy prompt", Modifier.size(18.dp))
+        Row(
+            modifier = Modifier.offset(x = 14.dp, y = (-4).dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (message.content.isNotBlank()) {
+                CopyIconButton(text = message.content, description = "Copy prompt")
             }
-            IconButton(onClick = { editing = true }, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = { editing = true }) {
                 StonechatIcon(R.drawable.ic_edit, "Edit prompt", Modifier.size(18.dp))
             }
         }
@@ -102,15 +109,38 @@ private fun UserMessage(
     if (editing) {
         AlertDialog(
             onDismissRequest = { editing = false },
+            icon = {
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        StonechatIcon(
+                            R.drawable.ic_edit,
+                            null,
+                            Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            },
             title = { Text("Edit prompt") },
             text = {
-                OutlinedTextField(
-                    value = editText,
-                    onValueChange = { editText = it },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
-                    minLines = 4,
-                    shape = RoundedCornerShape(20.dp),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editText,
+                        onValueChange = { editText = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                        minLines = 4,
+                        shape = RoundedCornerShape(20.dp),
+                    )
+                    Text(
+                        "Saving regenerates the response and replaces later messages.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
@@ -134,7 +164,6 @@ private fun AssistantMessage(
     onRegenerate: (String) -> Unit,
     modifier: Modifier,
 ) {
-    val copyText = rememberCopyText()
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -155,12 +184,18 @@ private fun AssistantMessage(
                 }
             }
             Text("Stonechat", style = MaterialTheme.typography.titleSmall)
-            if (message.status == MessageStatus.STREAMING) {
-                Text(
+            when (message.status) {
+                MessageStatus.STREAMING -> Text(
                     "Responding",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                MessageStatus.STOPPED -> Text(
+                    "Stopped",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> Unit
             }
         }
         if (message.reasoning.isNotBlank()) {
@@ -197,17 +232,22 @@ private fun AssistantMessage(
             }
         }
         if (message.status != MessageStatus.STREAMING) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                IconButton(onClick = { copyText(message.content) }, modifier = Modifier.size(36.dp)) {
-                    StonechatIcon(R.drawable.ic_copy, "Copy response", Modifier.size(18.dp))
-                }
-                if (isLastAssistant) {
-                    IconButton(
-                        enabled = !generating,
-                        onClick = { onRegenerate(message.id) },
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        StonechatIcon(R.drawable.ic_refresh, "Regenerate response", Modifier.size(18.dp))
+            val showCopy = message.content.isNotBlank()
+            if (showCopy || isLastAssistant) {
+                Row(
+                    modifier = Modifier.offset(x = (-14).dp, y = (-6).dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (showCopy) {
+                        CopyIconButton(text = message.content, description = "Copy response")
+                    }
+                    if (isLastAssistant) {
+                        IconButton(
+                            enabled = !generating,
+                            onClick = { onRegenerate(message.id) },
+                        ) {
+                            StonechatIcon(R.drawable.ic_refresh, "Regenerate response", Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -224,6 +264,29 @@ private fun ToolMessage(message: ChatMessage, modifier: Modifier) {
     }
     ExpandableSection(title = title, icon = R.drawable.ic_language, modifier = modifier) {
         MarkdownText(message.content.take(5000))
+    }
+}
+
+@Composable
+private fun CopyIconButton(text: String, description: String) {
+    val copy = rememberCopyText()
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1600)
+            copied = false
+        }
+    }
+    IconButton(onClick = {
+        copy(text)
+        copied = true
+    }) {
+        StonechatIcon(
+            if (copied) R.drawable.ic_check else R.drawable.ic_copy,
+            if (copied) "Copied" else description,
+            Modifier.size(18.dp),
+            tint = if (copied) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+        )
     }
 }
 

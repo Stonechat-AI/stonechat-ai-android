@@ -5,6 +5,7 @@ package com.example.stonechat_ai.ui.chat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,7 +33,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -42,7 +46,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
@@ -59,6 +62,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,7 +70,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.example.stonechat_ai.R
 import com.example.stonechat_ai.domain.model.Conversation
+import com.example.stonechat_ai.domain.model.MessageRole
 import com.example.stonechat_ai.ui.components.AttachmentRow
 import com.example.stonechat_ai.ui.components.MessageItem
 import com.example.stonechat_ai.ui.components.StonechatIcon
@@ -139,6 +148,7 @@ fun ChatScreen(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var modelPicker by rememberSaveable { mutableStateOf(false) }
+    var composerFocusRequest by remember { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.error) {
         state.error?.let {
@@ -210,7 +220,10 @@ fun ChatScreen(
                             hasModel = state.selection != null,
                             onChooseModel = { modelPicker = true },
                             onConnect = onOpenProviders,
-                            onSuggestion = onInput,
+                            onSuggestion = {
+                                onInput(it)
+                                composerFocusRequest++
+                            },
                             modifier = Modifier.align(Alignment.Center),
                         )
                     } else {
@@ -229,6 +242,7 @@ fun ChatScreen(
                     onRemoveAttachment = onRemoveAttachment,
                     onSend = onSend,
                     onStop = onStop,
+                    focusRequest = composerFocusRequest,
                     modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 900.dp).fillMaxWidth(),
                 )
             }
@@ -265,19 +279,28 @@ fun ChatScreen(
 
 @Composable
 private fun ModelSelectionButton(label: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.height(32.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp),
-        shape = RoundedCornerShape(12.dp),
+    Row(
+        modifier = Modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             label,
+            modifier = Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        StonechatIcon(R.drawable.ic_expand_more, null, Modifier.padding(start = 2.dp).size(18.dp))
+        StonechatIcon(
+            R.drawable.ic_expand_more,
+            null,
+            Modifier.padding(start = 2.dp).size(18.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -290,6 +313,7 @@ private fun ConversationDrawer(
     onDelete: (String) -> Unit,
     onSettings: () -> Unit,
 ) {
+    var pendingDelete by remember { mutableStateOf<Conversation?>(null) }
     Column(Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -320,14 +344,14 @@ private fun ConversationDrawer(
         }
         Button(
             onClick = onNew,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(52.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(50.dp),
             shape = RoundedCornerShape(20.dp),
         ) {
-            StonechatIcon(R.drawable.ic_add, null)
+            StonechatIcon(R.drawable.ic_add, null, Modifier.size(20.dp))
             Text("New chat", modifier = Modifier.padding(start = 8.dp))
         }
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -344,19 +368,28 @@ private fun ConversationDrawer(
                 )
             }
         }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(conversations, key = { it.id }) { conversation ->
-                NavigationDrawerItem(
-                    label = { Text(conversation.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    selected = conversation.id == selectedId,
+                val selected = conversation.id == selectedId
+                DrawerRow(
+                    label = conversation.title,
+                    icon = R.drawable.ic_chat,
+                    selected = selected,
                     onClick = { onSelect(conversation.id) },
-                    shape = RoundedCornerShape(18.dp),
-                    badge = {
-                        IconButton(onClick = { onDelete(conversation.id) }, modifier = Modifier.size(32.dp)) {
+                    trailing = {
+                        IconButton(
+                            onClick = { pendingDelete = conversation },
+                            modifier = Modifier.size(40.dp),
+                        ) {
                             StonechatIcon(
                                 R.drawable.ic_delete,
                                 "Delete ${conversation.title}",
-                                Modifier.size(17.dp),
+                                Modifier.size(18.dp),
+                                tint = if (selected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                         }
                     },
@@ -366,20 +399,101 @@ private fun ConversationDrawer(
                 item {
                     Text(
                         "Your conversations will appear here.",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
-        NavigationDrawerItem(
-            label = { Text("Settings") },
-            icon = { StonechatIcon(R.drawable.ic_settings, null) },
+        DrawerRow(
+            label = "Settings",
+            icon = R.drawable.ic_settings,
             selected = false,
             onClick = onSettings,
-            shape = RoundedCornerShape(18.dp),
         )
+    }
+    pendingDelete?.let { conversation ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            icon = {
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        StonechatIcon(
+                            R.drawable.ic_delete,
+                            null,
+                            Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
+            },
+            title = { Text("Delete chat?") },
+            text = {
+                Text("“${conversation.title}” and its messages will be removed from this device.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDelete(conversation.id)
+                        pendingDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DrawerRow(
+    label: String,
+    icon: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .padding(start = 14.dp, end = if (trailing != null) 4.dp else 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            StonechatIcon(
+                icon,
+                null,
+                Modifier.size(20.dp),
+                tint = if (selected) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge,
+                color = contentColor,
+            )
+            trailing?.invoke()
+        }
     }
 }
 
@@ -391,18 +505,28 @@ private fun MessageList(
     modifier: Modifier,
 ) {
     val listState = rememberLazyListState()
-    val last = state.messages.lastOrNull()
-    LaunchedEffect(state.messages.size, last?.content?.length, last?.reasoning?.length) {
-        if (state.messages.isNotEmpty()) listState.scrollToItem(state.messages.lastIndex)
+    val messages = state.messages
+    val last = messages.lastOrNull()
+    LaunchedEffect(last?.id) {
+        if (messages.isNotEmpty()) listState.scrollToItem(0)
     }
-    val lastAssistantId = state.messages.lastOrNull { it.role == com.example.stonechat_ai.domain.model.MessageRole.ASSISTANT }?.id
+    LaunchedEffect(last?.content?.length, last?.reasoning?.length) {
+        if (messages.isNotEmpty() &&
+            listState.firstVisibleItemIndex == 0 &&
+            listState.firstVisibleItemScrollOffset == 0
+        ) {
+            listState.scrollToItem(0)
+        }
+    }
+    val lastAssistantId = messages.lastOrNull { it.role == MessageRole.ASSISTANT }?.id
     LazyColumn(
         state = listState,
+        reverseLayout = true,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(state.messages, key = { it.id }) { message ->
+        items(messages.asReversed(), key = { it.id }) { message ->
             MessageItem(
                 message = message,
                 isLastAssistant = message.id == lastAssistantId,
@@ -422,6 +546,7 @@ private fun Composer(
     onRemoveAttachment: (com.example.stonechat_ai.domain.model.Attachment) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
+    focusRequest: Int,
     modifier: Modifier,
 ) {
     val model = state.providers.firstOrNull { it.id == state.selection?.providerId }
@@ -430,13 +555,21 @@ private fun Composer(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(8)) { uris ->
         onAttachments(uris)
     }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusRequest) {
+        if (focusRequest > 0) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
     Surface(
         modifier = modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 1.dp,
     ) {
-        Column(Modifier.padding(8.dp)) {
+        Column(Modifier.padding(6.dp)) {
             if (state.attachments.isNotEmpty()) {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
@@ -444,25 +577,11 @@ private fun Composer(
                     AttachmentRow(state.attachments, onRemoveAttachment)
                 }
             }
-            TextField(
-                value = state.input,
-                onValueChange = onInput,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Message Stonechat") },
-                minLines = 1,
-                maxLines = 6,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 FilledTonalIconButton(
                     enabled = mediaEnabled && !state.importingAttachments && !state.generating,
                     onClick = {
@@ -474,6 +593,8 @@ private fun Composer(
                         }
                         picker.launch(PickVisualMediaRequest(mediaType))
                     },
+                    modifier = Modifier.padding(bottom = 4.dp).size(48.dp),
+                    shape = CircleShape,
                 ) {
                     if (state.importingAttachments) {
                         LoadingIndicator(Modifier.size(24.dp))
@@ -481,27 +602,45 @@ private fun Composer(
                         StonechatIcon(
                             R.drawable.ic_attach,
                             if (mediaEnabled) "Attach images or video" else "The selected model does not support attachments",
+                            Modifier.size(22.dp),
                         )
                     }
                 }
-                Spacer(Modifier.weight(1f))
+                TextField(
+                    value = state.input,
+                    onValueChange = onInput,
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                    placeholder = { Text("Message Stonechat") },
+                    minLines = 1,
+                    maxLines = 6,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { onSend() }),
+                )
                 if (state.generating) {
                     FilledIconButton(
                         onClick = onStop,
-                        modifier = Modifier.size(48.dp),
-                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.padding(bottom = 4.dp).size(48.dp),
+                        shape = CircleShape,
                     ) {
-                        StonechatIcon(R.drawable.ic_stop, "Stop generating")
+                        StonechatIcon(R.drawable.ic_stop, "Stop generating", Modifier.size(22.dp))
                     }
                 } else {
                     FilledIconButton(
                         enabled = !state.busy && !state.importingAttachments &&
                             (state.input.isNotBlank() || state.attachments.isNotEmpty()),
                         onClick = onSend,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.padding(bottom = 4.dp).size(48.dp),
                         shape = CircleShape,
                     ) {
-                        StonechatIcon(R.drawable.ic_send, "Send")
+                        StonechatIcon(R.drawable.ic_send, "Send", Modifier.size(22.dp))
                     }
                 }
             }
@@ -572,7 +711,7 @@ private fun EmptyChat(
             }
         } else {
             val suggestions = listOf(
-                PromptSuggestion("Brainstorm ideas", "Help me brainstorm creative ideas for ", R.drawable.ic_edit),
+                PromptSuggestion("Brainstorm", "Help me brainstorm creative ideas for ", R.drawable.ic_edit),
                 PromptSuggestion("Explain a topic", "Explain a complex topic to me in simple terms: ", R.drawable.ic_reasoning),
                 PromptSuggestion("Make a plan", "Help me make a practical step-by-step plan for ", R.drawable.ic_check),
                 PromptSuggestion("Explore the web", "Help me research and summarize the latest information about ", R.drawable.ic_language),
@@ -611,12 +750,12 @@ private fun SuggestionCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 52.dp),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -630,6 +769,8 @@ private fun SuggestionCard(
                 suggestion.title,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
