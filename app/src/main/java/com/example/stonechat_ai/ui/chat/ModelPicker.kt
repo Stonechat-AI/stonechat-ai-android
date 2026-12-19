@@ -1,5 +1,6 @@
 package com.example.stonechat_ai.ui.chat
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,6 +76,10 @@ fun ModelPicker(
     var pending by remember { mutableStateOf<Pair<ProviderInfo, ModelInfo>?>(null) }
     var effort by rememberSaveable { mutableStateOf<String?>(null) }
     var customProvider by remember { mutableStateOf<ProviderInfo?>(null) }
+
+    BackHandler(enabled = pending != null) {
+        pending = null
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -179,7 +184,7 @@ private fun ModelPickerContent(
 
     Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -233,7 +238,7 @@ private fun ModelPickerContent(
         TextField(
             value = query,
             onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             placeholder = { Text("Search models or providers") },
             leadingIcon = { StonechatIcon(R.drawable.ic_search, null) },
             trailingIcon = if (query.isNotEmpty()) {
@@ -284,13 +289,14 @@ private fun ModelPickerContent(
             }
 
             matchingProviders.forEach { (provider, matchingModels) ->
-                val expanded = provider.id in expandedProviders
+                val expanded = searchActive || provider.id in expandedProviders
                 item(key = "provider-${provider.id}") {
                     ProviderHeader(
                         provider = provider,
                         modelCount = matchingModels.size,
                         expanded = expanded,
                         containsSelection = selection?.providerId == provider.id,
+                        showToggle = !searchActive,
                         onToggle = { onToggleProvider(provider.id) },
                     )
                 }
@@ -405,18 +411,10 @@ private fun ProviderHeader(
     modelCount: Int,
     expanded: Boolean,
     containsSelection: Boolean,
+    showToggle: Boolean,
     onToggle: () -> Unit,
 ) {
-    Surface(
-        onClick = onToggle,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = if (containsSelection) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-    ) {
+    val content: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -452,25 +450,52 @@ private fun ProviderHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "$modelCount ${if (modelCount == 1) "model" else "models"}",
+                    buildString {
+                        append("$modelCount ${if (modelCount == 1) "model" else "models"}")
+                        if (containsSelection) append(" • Current")
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Surface(
-                modifier = Modifier.size(36.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    StonechatIcon(
-                        if (expanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right,
-                        if (expanded) "Collapse ${provider.name}" else "Expand ${provider.name}",
-                        Modifier.size(20.dp),
-                    )
+            if (showToggle) {
+                Surface(
+                    modifier = Modifier.size(36.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        StonechatIcon(
+                            if (expanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right,
+                            if (expanded) "Collapse ${provider.name}" else "Expand ${provider.name}",
+                            Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }
+    }
+    val shape = RoundedCornerShape(24.dp)
+    val color = if (containsSelection) {
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    if (showToggle) {
+        Surface(
+            onClick = onToggle,
+            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            color = color,
+            content = content,
+        )
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            color = color,
+            content = content,
+        )
     }
 }
 
