@@ -170,6 +170,8 @@ class ConversationRepository @Inject constructor(
 
     suspend fun markStopped(id: String) = dao.stopStreamingMessages(id)
 
+    suspend fun recoverInterruptedStreams() = dao.stopAllStreamingMessages()
+
     private fun ConversationEntity.toDomain() = Conversation(
         id = id,
         title = title,

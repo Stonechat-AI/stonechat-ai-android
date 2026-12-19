@@ -70,6 +70,14 @@ interface ChatDao {
     @Query("UPDATE messages SET status = 'STOPPED' WHERE conversationId = :conversationId AND status = 'STREAMING'")
     suspend fun stopStreamingMessages(conversationId: String)
 
+    @Query(
+        "UPDATE messages SET status = 'STOPPED', " +
+            "error = CASE WHEN content = '' AND reasoning = '' " +
+            "THEN 'Response was interrupted before any content was received.' ELSE error END " +
+            "WHERE status = 'STREAMING'",
+    )
+    suspend fun stopAllStreamingMessages()
+
     @Query("SELECT * FROM configured_providers ORDER BY name COLLATE NOCASE")
     fun observeConfiguredProviders(): Flow<List<ConfiguredProviderEntity>>
 
