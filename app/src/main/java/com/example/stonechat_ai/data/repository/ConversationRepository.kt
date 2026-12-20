@@ -161,8 +161,16 @@ class ConversationRepository @Inject constructor(
     suspend fun editUserMessage(messageId: String, text: String): String? {
         val target = dao.message(messageId) ?: return null
         require(target.role == MessageRole.USER.name) { "Only user messages can be edited" }
+        val isFirstMessage = dao.countMessagesBefore(target.conversationId, target.id) == 0
         dao.deleteMessagesAfter(target.conversationId, target.id)
         dao.upsertMessage(target.copy(content = text.trim()))
+        if (isFirstMessage) {
+            dao.updateConversationTitle(
+                target.conversationId,
+                text.trim().lineSequence().firstOrNull().orEmpty().take(56).ifBlank { "Media conversation" },
+                System.currentTimeMillis(),
+            )
+        }
         return target.conversationId
     }
 

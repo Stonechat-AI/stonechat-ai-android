@@ -61,6 +61,9 @@ interface ChatDao {
     @Query("DELETE FROM messages WHERE conversationId = :conversationId AND rowid > (SELECT rowid FROM messages WHERE id = :keepId)")
     suspend fun deleteMessagesAfter(conversationId: String, keepId: String)
 
+    @Query("SELECT COUNT(*) FROM messages WHERE conversationId = :conversationId AND rowid < (SELECT rowid FROM messages WHERE id = :messageId)")
+    suspend fun countMessagesBefore(conversationId: String, messageId: String): Int
+
     @Query("DELETE FROM messages WHERE id = :id")
     suspend fun deleteMessage(id: String)
 
