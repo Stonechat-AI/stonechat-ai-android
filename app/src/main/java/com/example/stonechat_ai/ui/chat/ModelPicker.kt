@@ -163,7 +163,7 @@ private fun ModelPickerContent(
     val trimmedQuery = query.trim()
     val searchActive = trimmedQuery.isNotEmpty()
     val totalModels = providers.sumOf { it.models.size }
-    val matchingProviders = providers.mapNotNull { provider ->
+    val matchingProviders = providers.map { provider ->
         val providerMatches = searchActive &&
             (provider.name.contains(trimmedQuery, true) || provider.id.contains(trimmedQuery, true))
         val matchingModels = when {
@@ -172,11 +172,7 @@ private fun ModelPickerContent(
                 it.name.contains(trimmedQuery, true) || it.id.contains(trimmedQuery, true)
             }
         }
-        if (searchActive && matchingModels.isEmpty() && !providerMatches) {
-            null
-        } else {
-            provider to matchingModels
-        }
+        provider to matchingModels
     }
     val selectedProvider = providers.firstOrNull { it.id == selection?.providerId }
     val selectedModel = selectedProvider?.models?.firstOrNull { it.id == selection?.modelId }
@@ -282,16 +278,6 @@ private fun ModelPickerContent(
                 }
             }
 
-            if (matchingProviders.isEmpty()) {
-                item(key = "no-results") {
-                    NoMatchingModels(
-                        query = trimmedQuery,
-                        onClear = { onQueryChange("") },
-                        modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
-                    )
-                }
-            }
-
             matchingProviders.forEach { (provider, matchingModels) ->
                 val expanded = provider.id in expandedProviders
                 item(key = "provider-${provider.id}") {
@@ -316,7 +302,11 @@ private fun ModelPickerContent(
                     if (matchingModels.isEmpty()) {
                         item(key = "no-models-${provider.id}") {
                             Text(
-                                "No models listed for this provider.",
+                                if (provider.models.isNotEmpty()) {
+                                    "No models match this search."
+                                } else {
+                                    "No models listed for this provider."
+                                },
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -595,46 +585,6 @@ private fun ModelRow(
                     tint = secondaryColor,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun NoMatchingModels(
-    query: String,
-    onClear: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Surface(
-            modifier = Modifier.size(56.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                StonechatIcon(
-                    R.drawable.ic_search,
-                    null,
-                    Modifier.size(26.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Text("No models found", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Nothing matches “$query”. Try a model name, ID, or provider.",
-            modifier = Modifier.padding(horizontal = 24.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        TextButton(onClick = onClear) {
-            StonechatIcon(R.drawable.ic_close, null, Modifier.size(17.dp))
-            Text("Clear search", modifier = Modifier.padding(start = 6.dp))
         }
     }
 }
