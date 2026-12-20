@@ -33,7 +33,7 @@ class OpenAiChatAdapter @Inject constructor(
         sse.post(
             url = chatCompletionsUrl(request.provider.apiUrl),
             body = body,
-            headers = mapOf("Authorization" to "Bearer ${request.apiKey}"),
+            headers = request.apiHeaders(mapOf("Authorization" to "Bearer ${request.apiKey}")),
         ).collect { event ->
             event.obj("error")?.let { throw RemoteApiException(it.string("message") ?: "Provider returned an error") }
             val choices = event.array("choices").orEmpty()

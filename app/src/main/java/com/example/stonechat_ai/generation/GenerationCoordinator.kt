@@ -108,6 +108,7 @@ class GenerationCoordinator @Inject constructor(
                         messages = history,
                         searchEnabled = allowTools && web.settings.enabled && web.settings.searchProvider != null,
                         fetchEnabled = allowTools && web.settings.enabled && web.settings.fetchProvider != null,
+                        conversationId = conversationId,
                     ),
                 ).collect { event ->
                     assistant = when (event) {

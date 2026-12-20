@@ -40,9 +40,11 @@ class AnthropicChatAdapter @Inject constructor(
                 else -> endpoint(request.provider.apiUrl, "v1/messages")
             },
             body = body,
-            headers = mapOf(
-                "x-api-key" to request.apiKey,
-                "anthropic-version" to "2023-06-01",
+            headers = request.apiHeaders(
+                mapOf(
+                    "x-api-key" to request.apiKey,
+                    "anthropic-version" to "2023-06-01",
+                ),
             ),
         ).collect { event ->
             event.obj("error")?.let { throw RemoteApiException(it.string("message") ?: "Anthropic returned an error") }

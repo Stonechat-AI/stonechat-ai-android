@@ -37,7 +37,7 @@ class GeminiChatAdapter @Inject constructor(
         sse.post(
             url = "$base/models/$model:streamGenerateContent?alt=sse",
             body = body,
-            headers = mapOf("x-goog-api-key" to request.apiKey),
+            headers = request.apiHeaders(mapOf("x-goog-api-key" to request.apiKey)),
         ).collect { event ->
             event.obj("error")?.let { throw RemoteApiException(it.string("message") ?: "Gemini returned an error") }
             val candidate = event.array("candidates")?.firstOrNull() as? JsonObject ?: return@collect

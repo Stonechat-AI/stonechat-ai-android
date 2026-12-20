@@ -16,6 +16,7 @@ data class LlmRequest(
     val messages: List<ChatMessage>,
     val searchEnabled: Boolean,
     val fetchEnabled: Boolean,
+    val conversationId: String,
 )
 
 interface LlmProtocolAdapter {
