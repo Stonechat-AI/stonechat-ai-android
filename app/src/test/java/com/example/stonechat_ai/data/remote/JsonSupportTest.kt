@@ -1,8 +1,10 @@
 package com.example.stonechat_ai.data.remote
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -37,5 +39,17 @@ class JsonSupportTest {
         assertEquals(2, openAi.size)
         assertEquals(2, anthropic.size)
         assertNotNull((anthropic[0] as kotlinx.serialization.json.JsonObject).obj("input_schema"))
+    }
+
+    @Test
+    fun `system prompt only advertises enabled web tools`() {
+        val disabled = systemPrompt(searchEnabled = false, fetchEnabled = false)
+        val enabled = systemPrompt(searchEnabled = true, fetchEnabled = false)
+
+        assertFalse("web_search" in disabled)
+        assertFalse("fetch_url" in disabled)
+        assertTrue(disabled.contains("No web tools are available"))
+        assertTrue(enabled.contains("web_search"))
+        assertFalse(enabled.contains("fetch_url"))
     }
 }

@@ -33,6 +33,19 @@ fun JsonElement?.stringOrNull(): String? = when (this) {
 
 fun endpoint(base: String, path: String): String = base.trimEnd('/') + "/" + path.trimStart('/')
 
+fun systemPrompt(searchEnabled: Boolean, fetchEnabled: Boolean): String {
+    val availableTools = buildList {
+        if (searchEnabled) add("web_search")
+        if (fetchEnabled) add("fetch_url")
+    }
+    val webGuidance = if (availableTools.isEmpty()) {
+        "No web tools are available in this chat. Do not search or fetch the web, do not write tool-call markup or tags such as <tool_call>, and do not claim to have browsed or fetched live pages. If the user asks for current or live information, explain that web tools are turned off and can be enabled in Settings → Web search & fetching."
+    } else {
+        "You can call these web tools when current, live, or source-backed information is needed: ${availableTools.joinToString()}. Never write tool-call markup or tags such as <tool_call> in your reply. Cite source URLs from tool results in your answer."
+    }
+    return "You are Stonechat, a helpful AI assistant. $webGuidance Use clear Markdown when it improves readability."
+}
+
 fun toolDefinitions(search: Boolean, fetch: Boolean): JsonArray = buildList {
     if (search) {
         add(

@@ -27,7 +27,7 @@ class AnthropicChatAdapter @Inject constructor(
             "model" to request.selection.modelId.json(),
             "max_tokens" to (if (thinkingEnabled) budget + 4096 else 8192).json(),
             "stream" to true.json(),
-            "system" to SYSTEM_PROMPT.json(),
+            "system" to systemPrompt(request.searchEnabled, request.fetchEnabled).json(),
             "messages" to JsonArray(request.messages.map { it.toJson() }),
             "thinking" to if (thinkingEnabled) jsonObject("type" to "enabled".json(), "budget_tokens" to budget.json()) else null,
             "tools" to anthropicTools(request.searchEnabled, request.fetchEnabled).takeIf { it.isNotEmpty() },
@@ -148,8 +148,4 @@ class AnthropicChatAdapter @Inject constructor(
         val name: String,
         val arguments: StringBuilder = StringBuilder(),
     )
-
-    private companion object {
-        const val SYSTEM_PROMPT = "You are Stonechat, a helpful AI assistant. Use web tools when current or source-backed information is needed. Cite source URLs in answers based on web results."
-    }
 }

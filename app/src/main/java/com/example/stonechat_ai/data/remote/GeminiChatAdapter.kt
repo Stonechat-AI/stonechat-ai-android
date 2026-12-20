@@ -28,7 +28,7 @@ class GeminiChatAdapter @Inject constructor(
         }
         val body = jsonObject(
             "contents" to JsonArray(request.messages.map { it.toJson() }),
-            "systemInstruction" to jsonObject("parts" to JsonArray(listOf(jsonObject("text" to SYSTEM_PROMPT.json())))),
+            "systemInstruction" to jsonObject("parts" to JsonArray(listOf(jsonObject("text" to systemPrompt(request.searchEnabled, request.fetchEnabled).json())))),
             "generationConfig" to jsonObject("thinkingConfig" to thinking),
             "tools" to geminiTools(request.searchEnabled, request.fetchEnabled).takeIf { request.searchEnabled || request.fetchEnabled },
         )
@@ -109,9 +109,5 @@ class GeminiChatAdapter @Inject constructor(
                 if (isEmpty()) add(jsonObject("text" to "".json()))
             }),
         )
-    }
-
-    private companion object {
-        const val SYSTEM_PROMPT = "You are Stonechat, a helpful AI assistant. Use web tools when current or source-backed information is needed. Cite source URLs in answers based on web results."
     }
 }
