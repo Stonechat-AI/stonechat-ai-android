@@ -172,7 +172,11 @@ private fun ModelPickerContent(
                 it.name.contains(trimmedQuery, true) || it.id.contains(trimmedQuery, true)
             }
         }
-        if (matchingModels.isEmpty() && !providerMatches) null else provider to matchingModels
+        if (searchActive && matchingModels.isEmpty() && !providerMatches) {
+            null
+        } else {
+            provider to matchingModels
+        }
     }
     val selectedProvider = providers.firstOrNull { it.id == selection?.providerId }
     val selectedModel = selectedProvider?.models?.firstOrNull { it.id == selection?.modelId }
