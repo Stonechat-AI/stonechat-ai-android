@@ -5,6 +5,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.stonechat_ai.ui.chat.ChatRoute
+import com.example.stonechat_ai.ui.settings.ProviderModelsRoute
 import com.example.stonechat_ai.ui.settings.ProvidersRoute
 import com.example.stonechat_ai.ui.settings.SettingsScreen
 import com.example.stonechat_ai.ui.settings.WebToolsRoute
@@ -32,7 +33,13 @@ fun StonechatNavHost(navController: NavHostController) {
             )
         }
         composable<ProvidersDestination> {
-            ProvidersRoute(onBack = navController::popBackStack)
+            ProvidersRoute(
+                onBack = navController::popBackStack,
+                onOpenModels = { providerId -> navController.navigate(ProviderModelsDestination(providerId)) },
+            )
+        }
+        composable<ProviderModelsDestination> {
+            ProviderModelsRoute(onBack = navController::popBackStack)
         }
         composable<WebToolsDestination> {
             WebToolsRoute(onBack = navController::popBackStack)

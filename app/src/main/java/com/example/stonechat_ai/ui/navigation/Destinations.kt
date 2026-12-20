@@ -12,4 +12,7 @@ data object SettingsDestination
 data object ProvidersDestination
 
 @Serializable
+data class ProviderModelsDestination(val providerId: String)
+
+@Serializable
 data object WebToolsDestination

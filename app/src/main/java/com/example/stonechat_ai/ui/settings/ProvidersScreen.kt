@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
@@ -44,7 +41,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +59,11 @@ import com.example.stonechat_ai.ui.components.StonechatIcon
 import com.example.stonechat_ai.ui.theme.StonechatAITheme
 
 @Composable
-fun ProvidersRoute(onBack: () -> Unit, viewModel: ProvidersViewModel = hiltViewModel()) {
+fun ProvidersRoute(
+    onBack: () -> Unit,
+    onOpenModels: (String) -> Unit,
+    viewModel: ProvidersViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ProvidersScreen(
         state = state,
@@ -72,6 +72,7 @@ fun ProvidersRoute(onBack: () -> Unit, viewModel: ProvidersViewModel = hiltViewM
         onRefresh = viewModel::refresh,
         onConnect = viewModel::connect,
         onDisconnect = viewModel::disconnect,
+        onOpenModels = onOpenModels,
         onMessageShown = viewModel::messageShown,
     )
 }
@@ -85,11 +86,12 @@ fun ProvidersScreen(
     onRefresh: () -> Unit,
     onConnect: (ProviderInfo, String, () -> Unit) -> Unit,
     onDisconnect: (ProviderInfo) -> Unit,
+    onOpenModels: (String) -> Unit,
     onMessageShown: () -> Unit,
 ) {
-    var connectingProvider by remember { mutableStateOf<ProviderInfo?>(null) }
+    var keyProvider by remember { mutableStateOf<ProviderInfo?>(null) }
+    var manageProvider by remember { mutableStateOf<ProviderInfo?>(null) }
     var pendingDisconnect by remember { mutableStateOf<ProviderInfo?>(null) }
-    var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
     val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     LaunchedEffect(state.message) {
@@ -149,48 +151,17 @@ fun ProvidersScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         state.providers.forEach { provider ->
-                            val isExpanded = provider.configured && provider.supported && provider.id in expanded
                             item(key = "provider-${provider.id}") {
                                 ProviderCard(
                                     provider = provider,
-                                    expanded = isExpanded,
                                     onClick = {
                                         if (provider.configured) {
-                                            expanded = if (isExpanded) expanded - provider.id else expanded + provider.id
+                                            manageProvider = provider
                                         } else if (provider.supported) {
-                                            connectingProvider = provider
+                                            keyProvider = provider
                                         }
                                     },
-                                    onToggleExpanded = {
-                                        expanded = if (isExpanded) expanded - provider.id else expanded + provider.id
-                                    },
-                                    onDisconnect = { pendingDisconnect = provider },
                                 )
-                            }
-                            if (isExpanded) {
-                                if (provider.models.isEmpty()) {
-                                    item(key = "empty-${provider.id}") {
-                                        Text(
-                                            "No models listed for this provider.",
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                } else {
-                                    itemsIndexed(
-                                        provider.models,
-                                        key = { index, model -> "model-${provider.id}-${model.id}-$index" },
-                                    ) { _, model ->
-                                        ProviderModelCard(
-                                            model = model,
-                                            modifier = Modifier.padding(start = 12.dp),
-                                        )
-                                    }
-                                }
-                                item(key = "end-${provider.id}") {
-                                    Spacer(Modifier.height(4.dp))
-                                }
                             }
                         }
                     }
@@ -240,12 +211,30 @@ fun ProvidersScreen(
             }
         }
     }
-    connectingProvider?.let { provider ->
-        ConnectProviderDialog(
+    keyProvider?.let { provider ->
+        ProviderKeyDialog(
             provider = provider,
             connecting = state.connecting,
-            onDismiss = { if (!state.connecting) connectingProvider = null },
-            onConnect = { key -> onConnect(provider, key) { connectingProvider = null } },
+            onDismiss = { if (!state.connecting) keyProvider = null },
+            onConnect = { key -> onConnect(provider, key) { keyProvider = null } },
+        )
+    }
+    manageProvider?.let { provider ->
+        ConnectedProviderDialog(
+            provider = provider,
+            onDismiss = { manageProvider = null },
+            onViewModels = {
+                manageProvider = null
+                onOpenModels(provider.id)
+            },
+            onReplaceKey = {
+                manageProvider = null
+                keyProvider = provider
+            },
+            onDisconnect = {
+                manageProvider = null
+                pendingDisconnect = provider
+            },
         )
     }
     pendingDisconnect?.let { provider ->
@@ -274,7 +263,6 @@ fun ProvidersScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        expanded = expanded - provider.id
                         onDisconnect(provider)
                         pendingDisconnect = null
                     },
@@ -291,10 +279,7 @@ fun ProvidersScreen(
 @Composable
 private fun ProviderCard(
     provider: ProviderInfo,
-    expanded: Boolean,
     onClick: () -> Unit,
-    onToggleExpanded: () -> Unit,
-    onDisconnect: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -332,16 +317,6 @@ private fun ProviderCard(
                 )
             }
             if (provider.configured) {
-                if (expanded) {
-                    IconButton(onClick = onDisconnect, modifier = Modifier.size(40.dp)) {
-                        StonechatIcon(
-                            R.drawable.ic_delete,
-                            "Disconnect ${provider.name}",
-                            Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
                 Surface(
                     modifier = Modifier.size(36.dp),
                     shape = RoundedCornerShape(14.dp),
@@ -349,8 +324,8 @@ private fun ProviderCard(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         StonechatIcon(
-                            if (expanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right,
-                            if (expanded) "Hide models" else "Show models",
+                            R.drawable.ic_chevron_right,
+                            "Manage ${provider.name}",
                             Modifier.size(20.dp),
                         )
                     }
@@ -369,60 +344,13 @@ private fun ProviderCard(
 }
 
 @Composable
-private fun ProviderModelCard(model: ModelInfo, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Surface(
-                modifier = Modifier.size(34.dp),
-                shape = RoundedCornerShape(13.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    StonechatIcon(
-                        R.drawable.ic_assistant,
-                        null,
-                        Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    model.name,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                if (model.id != model.name) {
-                    Text(
-                        model.id,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConnectProviderDialog(
+private fun ConnectedProviderDialog(
     provider: ProviderInfo,
-    connecting: Boolean,
     onDismiss: () -> Unit,
-    onConnect: (String) -> Unit,
+    onViewModels: () -> Unit,
+    onReplaceKey: () -> Unit,
+    onDisconnect: () -> Unit,
 ) {
-    val key = rememberTextFieldState()
     val uriHandler = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -442,17 +370,102 @@ private fun ConnectProviderDialog(
                 }
             }
         },
-        title = { Text("Connect ${provider.name}") },
+        title = { Text(provider.name) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Connected • ${provider.models.size} ${if (provider.models.size == 1) "model" else "models"}. " +
+                        "Your API key is encrypted on this device and sent only to ${provider.apiUrl}.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FilledTonalButton(
+                    onClick = onViewModels,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    StonechatIcon(R.drawable.ic_assistant, null, Modifier.size(18.dp))
+                    Text("View models", modifier = Modifier.padding(start = 8.dp))
+                }
+                FilledTonalButton(
+                    onClick = onReplaceKey,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    StonechatIcon(R.drawable.ic_edit, null, Modifier.size(18.dp))
+                    Text("Replace API key", modifier = Modifier.padding(start = 8.dp))
+                }
+                provider.documentationUrl?.let { url ->
+                    TextButton(
+                        onClick = { uriHandler.openUri(url) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        StonechatIcon(R.drawable.ic_language, null, Modifier.size(18.dp))
+                        Text("Provider documentation", modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                TextButton(
+                    onClick = onDisconnect,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    StonechatIcon(R.drawable.ic_delete, null, Modifier.size(18.dp))
+                    Text("Disconnect", modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+    )
+}
+
+@Composable
+private fun ProviderKeyDialog(
+    provider: ProviderInfo,
+    connecting: Boolean,
+    onDismiss: () -> Unit,
+    onConnect: (String) -> Unit,
+) {
+    val key = rememberTextFieldState()
+    val uriHandler = LocalUriHandler.current
+    val replacing = provider.configured
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    StonechatIcon(
+                        R.drawable.ic_key,
+                        null,
+                        Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        },
+        title = {
+            Text(if (replacing) "Replace ${provider.name} API key" else "Connect ${provider.name}")
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Enter your ${provider.name} API key. It will be encrypted on this device and sent only to ${provider.apiUrl}.",
+                    if (replacing) {
+                        "Enter a new API key for ${provider.name}. The current key will be replaced; " +
+                            "the new key stays encrypted on this device and is sent only to ${provider.apiUrl}."
+                    } else {
+                        "Enter your ${provider.name} API key. It will be encrypted on this device and sent only to ${provider.apiUrl}."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedSecureTextField(
                     state = key,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("API key") },
+                    label = { Text(if (replacing) "New API key" else "API key") },
                     shape = RoundedCornerShape(18.dp),
                 )
                 provider.documentationUrl?.let { url ->
@@ -462,7 +475,11 @@ private fun ConnectProviderDialog(
         },
         confirmButton = {
             Button(enabled = key.text.isNotBlank() && !connecting, onClick = { onConnect(key.text.toString()) }) {
-                if (connecting) LoadingIndicator(Modifier.size(24.dp)) else Text("Connect")
+                if (connecting) {
+                    LoadingIndicator(Modifier.size(24.dp))
+                } else {
+                    Text(if (replacing) "Replace key" else "Connect")
+                }
             }
         },
         dismissButton = { TextButton(enabled = !connecting, onClick = onDismiss) { Text("Cancel") } },
@@ -482,6 +499,7 @@ private fun ProvidersPreview() {
                         name = "Preview AI",
                         apiUrl = "https://example.com",
                         protocol = ProviderProtocol.OPENAI,
+                        documentationUrl = "https://example.com/docs",
                         configured = true,
                         models = listOf(ModelInfo(id = "preview-1", name = "Preview One")),
                     ),
@@ -492,6 +510,7 @@ private fun ProvidersPreview() {
             onRefresh = {},
             onConnect = { _, _, _ -> },
             onDisconnect = {},
+            onOpenModels = {},
             onMessageShown = {},
         )
     }
