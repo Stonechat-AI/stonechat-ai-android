@@ -289,14 +289,13 @@ private fun ModelPickerContent(
             }
 
             matchingProviders.forEach { (provider, matchingModels) ->
-                val expanded = searchActive || provider.id in expandedProviders
+                val expanded = provider.id in expandedProviders
                 item(key = "provider-${provider.id}") {
                     ProviderHeader(
                         provider = provider,
                         modelCount = matchingModels.size,
                         expanded = expanded,
                         containsSelection = selection?.providerId == provider.id,
-                        showToggle = !searchActive,
                         onToggle = { onToggleProvider(provider.id) },
                     )
                 }
@@ -411,10 +410,18 @@ private fun ProviderHeader(
     modelCount: Int,
     expanded: Boolean,
     containsSelection: Boolean,
-    showToggle: Boolean,
     onToggle: () -> Unit,
 ) {
-    val content: @Composable () -> Unit = {
+    Surface(
+        onClick = onToggle,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = if (containsSelection) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -458,44 +465,20 @@ private fun ProviderHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (showToggle) {
-                Surface(
-                    modifier = Modifier.size(36.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        StonechatIcon(
-                            if (expanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right,
-                            if (expanded) "Collapse ${provider.name}" else "Expand ${provider.name}",
-                            Modifier.size(20.dp),
-                        )
-                    }
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    StonechatIcon(
+                        if (expanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right,
+                        if (expanded) "Collapse ${provider.name}" else "Expand ${provider.name}",
+                        Modifier.size(20.dp),
+                    )
                 }
             }
         }
-    }
-    val shape = RoundedCornerShape(24.dp)
-    val color = if (containsSelection) {
-        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    if (showToggle) {
-        Surface(
-            onClick = onToggle,
-            modifier = Modifier.fillMaxWidth(),
-            shape = shape,
-            color = color,
-            content = content,
-        )
-    } else {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = shape,
-            color = color,
-            content = content,
-        )
     }
 }
 
