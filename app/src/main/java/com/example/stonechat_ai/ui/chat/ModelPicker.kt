@@ -1,6 +1,13 @@
 package com.example.stonechat_ai.ui.chat
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,12 +47,14 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -281,50 +290,62 @@ private fun ModelPickerContent(
             matchingProviders.forEach { (provider, matchingModels) ->
                 val expanded = provider.id in expandedProviders
                 item(key = "provider-${provider.id}") {
-                    ProviderHeader(
-                        provider = provider,
-                        modelCount = matchingModels.size,
-                        expanded = expanded,
-                        containsSelection = selection?.providerId == provider.id,
-                        onToggle = { onToggleProvider(provider.id) },
-                    )
-                }
-                if (expanded) {
-                    matchingModels.forEach { model ->
-                        item(key = "model-${provider.id}-${model.id}") {
-                            ModelRow(
-                                model = model,
-                                selected = selection?.providerId == provider.id && selection.modelId == model.id,
-                                onClick = { onModelClick(provider, model) },
-                            )
-                        }
-                    }
-                    if (matchingModels.isEmpty()) {
-                        item(key = "no-models-${provider.id}") {
-                            Text(
-                                if (provider.models.isNotEmpty()) {
-                                    "No models match this search."
-                                } else {
-                                    "No models listed for this provider."
-                                },
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    item(key = "custom-${provider.id}") {
-                        FilledTonalButton(
-                            onClick = { onAddCustom(provider) },
-                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(48.dp),
-                            shape = RoundedCornerShape(18.dp),
+                    Column(Modifier.fillMaxWidth()) {
+                        ProviderHeader(
+                            provider = provider,
+                            modelCount = matchingModels.size,
+                            expanded = expanded,
+                            containsSelection = selection?.providerId == provider.id,
+                            onToggle = { onToggleProvider(provider.id) },
+                        )
+                        AnimatedVisibility(
+                            visible = expanded,
+                            enter = expandVertically(
+                                animationSpec = tween(durationMillis = 240),
+                                expandFrom = Alignment.Top,
+                            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                            exit = shrinkVertically(
+                                animationSpec = tween(durationMillis = 240),
+                                shrinkTowards = Alignment.Top,
+                            ) + fadeOut(animationSpec = tween(durationMillis = 140)),
                         ) {
-                            StonechatIcon(R.drawable.ic_add, null, Modifier.size(18.dp))
-                            Text("Add custom model", modifier = Modifier.padding(start = 8.dp))
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                matchingModels.forEach { model ->
+                                    key(provider.id, model.id) {
+                                        ModelRow(
+                                            model = model,
+                                            selected = selection?.providerId == provider.id &&
+                                                selection.modelId == model.id,
+                                            onClick = { onModelClick(provider, model) },
+                                        )
+                                    }
+                                }
+                                if (matchingModels.isEmpty()) {
+                                    Text(
+                                        if (provider.models.isNotEmpty()) {
+                                            "No models match this search."
+                                        } else {
+                                            "No models listed for this provider."
+                                        },
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = { onAddCustom(provider) },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(48.dp),
+                                    shape = RoundedCornerShape(18.dp),
+                                ) {
+                                    StonechatIcon(R.drawable.ic_add, null, Modifier.size(18.dp))
+                                    Text("Add custom model", modifier = Modifier.padding(start = 8.dp))
+                                }
+                                Box(Modifier.height(8.dp))
+                            }
                         }
-                    }
-                    item(key = "section-end-${provider.id}") {
-                        Box(Modifier.height(8.dp))
                     }
                 }
             }
@@ -406,6 +427,11 @@ private fun ProviderHeader(
     containsSelection: Boolean,
     onToggle: () -> Unit,
 ) {
+    val iconRotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = tween(durationMillis = 240),
+        label = "providerChevronRotation",
+    )
     Surface(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
@@ -466,9 +492,9 @@ private fun ProviderHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     StonechatIcon(
-                        if (expanded) R.drawable.ic_expand_more else R.drawable.ic_chevron_right,
+                        R.drawable.ic_chevron_right,
                         if (expanded) "Collapse ${provider.name}" else "Expand ${provider.name}",
-                        Modifier.size(20.dp),
+                        Modifier.size(20.dp).rotate(iconRotation),
                     )
                 }
             }
