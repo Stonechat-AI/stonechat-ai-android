@@ -83,7 +83,11 @@ class ProvidersViewModel @Inject constructor(
             connecting.value = true
             runCatching { repository.connect(provider, key) }
                 .onSuccess {
-                    message.value = "${provider.name} connected"
+                    message.value = if (provider.configured) {
+                        "${provider.name} API key replaced"
+                    } else {
+                        "${provider.name} connected"
+                    }
                     onConnected()
                 }
                 .onFailure { message.value = it.message ?: "Could not connect provider" }
