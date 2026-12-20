@@ -89,6 +89,7 @@ import com.example.stonechat_ai.domain.model.MessageRole
 import com.example.stonechat_ai.ui.components.AttachmentRow
 import com.example.stonechat_ai.ui.components.MessageItem
 import com.example.stonechat_ai.ui.components.StonechatIcon
+import com.example.stonechat_ai.ui.components.ToolActivityGroup
 import com.example.stonechat_ai.ui.theme.StonechatAITheme
 import kotlinx.coroutines.launch
 
@@ -506,19 +507,23 @@ private fun MessageList(
 ) {
     val listState = rememberLazyListState()
     val messages = state.messages
+    val entries = remember(messages) { buildChatEntries(messages) }
     val last = messages.lastOrNull()
     LaunchedEffect(last?.id) {
-        if (messages.isNotEmpty()) listState.scrollToItem(0)
+        if (entries.isNotEmpty()) listState.scrollToItem(0)
     }
     LaunchedEffect(last?.content?.length, last?.reasoning?.length) {
-        if (messages.isNotEmpty() &&
+        if (entries.isNotEmpty() &&
             listState.firstVisibleItemIndex == 0 &&
             listState.firstVisibleItemScrollOffset == 0
         ) {
             listState.scrollToItem(0)
         }
     }
-    val lastAssistantId = messages.lastOrNull { it.role == MessageRole.ASSISTANT }?.id
+    val lastAssistantId = entries.asReversed()
+        .filterIsInstance<ChatEntry.Message>()
+        .firstOrNull { it.message.role == MessageRole.ASSISTANT }
+        ?.message?.id
     LazyColumn(
         state = listState,
         reverseLayout = true,
@@ -526,14 +531,17 @@ private fun MessageList(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(messages.asReversed(), key = { it.id }) { message ->
-            MessageItem(
-                message = message,
-                isLastAssistant = message.id == lastAssistantId,
-                generating = state.generating,
-                onRegenerate = onRegenerate,
-                onEdit = onEdit,
-            )
+        items(entries.asReversed(), key = { it.key }) { entry ->
+            when (entry) {
+                is ChatEntry.Message -> MessageItem(
+                    message = entry.message,
+                    isLastAssistant = entry.message.id == lastAssistantId,
+                    generating = state.generating,
+                    onRegenerate = onRegenerate,
+                    onEdit = onEdit,
+                )
+                is ChatEntry.ToolRun -> ToolActivityGroup(entry.messages)
+            }
         }
     }
 }
